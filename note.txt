@@ -1,0 +1,21 @@
+https://stackoverflow.com/questions/8435379/trigraph-ignored-use-trigraphs-to-enable
+
+
+warning: trigraph ??/ ignored, use -trigraphs to enable
+
+
+
+You have "accidentally" written a trigraph somewhere in your source code (the compiler's warning would pinpoint the line). Since trigraphs were invented to solve a problem that doesn't come into play on modern systems, you don't actually want the trigraph ??/ to be replaced with the character \.
+
+Therefore, this warning should probably be ignored (you can tell the compiler to shut up by adding -Wno-trigraphs after -Wall in your command line; see the docs). But it would be good to show your source code so we can be sure.
+
+
+
+
+oppure:
+
+Instead of adding a compiler flag, you could just escape each question mark with \, i.e. \?\?-. This helped in my case.
+
+TODO: inserire in correlazione anche i componenti negativi delle zone dei modelli drone che sono sotto il livello di tono di grigio di 50, che al momento non fanno somma moltiplicativa per correlazione ma che dovranno avere una sottrazione della moltiplicazione che si eseguira'.
+
+
