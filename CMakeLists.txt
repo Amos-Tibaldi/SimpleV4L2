@@ -29,12 +29,34 @@
 #
 #     You should have received a copy of the GNU General Public License
 #     along with this program.  If not, see <http://www.gnu.org/licenses/>.
-#
+#	
 #-----------------------------------------------------------------------
-
+cmake_minimum_required(VERSION 4.2)
 project(simplev4l2)
 set(CMAKE_CXX_FLAGS "-msse3 -mssse3 -fpermissive -g -w")
 set(CMAKE_C_FLAGS "-msse3 -mssse3 -fpermissive -g -w")
 add_executable(simplev4l2 main.cpp SimpleV4L2.cpp SSSE3RgbToRgba.cpp SXRWindow.cpp CV.cpp Algoritmo.cpp drone_models.c loadpng.c)
 
+set(CMAKE_PREFIX_PATH CMAKE_PREFIX_PATH .)
+
+find_package(X11 COMPONENTS X11 Xcomposite Xrender)
+if (NOT X11_Xcomposite_FOUND)
+  message(FATAL_ERROR "The library xcomposite isn't found")
+endif()
+if (NOT X11_Xrender_FOUND)
+  message(FATAL_ERROR "The library xrender isn't found")
+endif()
+
+include(v4l2-config.cmake)
+
+find_package (V4L2 COMPONENTS libv4l)
+
+IF (NOT V4L2_FOUND)
+  message (FATAL_ERROR "libv4l2-dev not found")
+ENDIF ()
+
 target_link_libraries(simplev4l2 pthread v4l2 X11 Xrender m png16)
+
+
+
+
