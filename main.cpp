@@ -34,10 +34,10 @@
 
 #include <iostream>
 #include <thread>
-#include <mutex>
 #include <vector>
 #include <string.h>
 #include <stdlib.h>
+#include <mutex>
 #include <unistd.h>
 #include <malloc.h>
 #include <X11/Xatom.h>
@@ -54,23 +54,23 @@
 #include <libv4l2.h>
 #include <libv4lconvert.h>
 #include <sys/time.h>
-#include <math.h>
 
 #include <linux/videodev2.h>
 
-#include "global-definitions.h"
 #include "drone_models.h"
 #include "SimpleV4L2.h"
 #include "SXRWindow.h"
 #include "CV.h"
 #include "Algoritmo.h"
-#include "loadpng.h"
 
+using namespace AlgoTrovaDrone;
 using namespace SimpleV4L2Namespace;
 using namespace XRTestNamespace::Windowing;
 using namespace std;
 using namespace CVEasy;
-using namespace AlgoTrovaDrone;
+
+#define XPIX 1920
+#define YPIX 1080
 
 struct timeval tv;
 struct timezone tz;
@@ -81,13 +81,11 @@ int delta_frame_counter = 0;
 bool bInPausaSequenza = false;
 
 FrameUC * fTest = 0;
-FrameF * fSobel = 0;
-FrameUC * fSobel3 = 0;
-FrameUC * theCVFrame = 0, * theCVGrayFrame = 0;
+FrameUC * theCVFrame = 0;
 FrameF * fHarris = 0;
 FrameUC * fGray = 0;
 FrameUC * fGray2 = 0;
-unsigned int MAX_HARRIS_CORNERS = 1000;
+#define MAX_HARRIS_CORNERS (10000)
 vector<int > vCornerX(MAX_HARRIS_CORNERS);
 vector<int > vCornerY(MAX_HARRIS_CORNERS);
 
@@ -117,7 +115,7 @@ void thread_routine_for_gray_buffer()
           vCornerY.clear();
 	  for(int j=10; j<fGray2->height-10; j++)
            for(int i=10; i<fGray2->width-10; i++) 
-#define HARRIS_THRESHOLD (70)
+#define HARRIS_THRESHOLD (200)
             if((fGray2->ucbuf[3*(j*fGray2->width+i)]>HARRIS_THRESHOLD)||(fGray2->ucbuf[3*(j*fGray2->width+i)+1]>HARRIS_THRESHOLD)||(fGray2->ucbuf[3*(j*fGray2->width+i)+2]>HARRIS_THRESHOLD))
             {
               if(c<MAX_HARRIS_CORNERS)
@@ -130,7 +128,6 @@ void thread_routine_for_gray_buffer()
 	  for(int i=0; i<(c<MAX_HARRIS_CORNERS?c:MAX_HARRIS_CORNERS); i++)
           {
              FrameUC3PutRedCross(vCornerX[i], vCornerY[i], fGray2);
-             FrameUC3PutRedCross(vCornerX[i], vCornerY[i], theCVFrame);
           }
           //cout << "Num-Harris-corners=" << c << endl; fflush(stdout);
 	}
@@ -156,82 +153,28 @@ int main(int argc, char **argv)
 
     SXRWindow::Init();
 
-    SXRWindow w(XPIX, YPIX, "Original image");
-    SXRWindow wg(XPIX, YPIX, "Sobel, the norm");
-    // SXRWindow wi(XPIX, YPIX, "test");
-    SXRWindow wq(XPIX, YPIX, "Quadrati");
-    SXRWindow wc(XPIX, YPIX, "Cluster");
-    // SXRWindow wdifference (XPIX, YPIX, "Difference");
-
-// wi.Resize(XPIX, YPIX);
-// wdifference.Resize(XPIX, YPIX);
-wc.Resize(XPIX, YPIX);
-wq.Resize(XPIX, YPIX);
-wg.Resize(XPIX/2, YPIX/2);
-w.Resize(XPIX/2, YPIX/2);
-// wi.Resize(XPIX*2, YPIX*2);
-
-
+    SXRWindow w(XPIX, YPIX, "vid");
+    SXRWindow wg(XPIX, YPIX, "Harris");
 
     theCVFrame = new FrameUC(XPIX, YPIX, 0, 3);
     fHarris = new FrameF(XPIX, YPIX, 0, 1);
     fGray = new FrameUC(XPIX, YPIX, 0, 1);
     fGray2 = new FrameUC(XPIX, YPIX, 0, 3);
-    fSobel = new FrameF(XPIX, YPIX, 0, 2);
-    fSobel3 = new FrameUC(XPIX, YPIX, 0, 3);
-    theCVGrayFrame = new FrameUC(XPIX, YPIX, 0, 1);
-    fTest = new FrameUC(XPIX, YPIX, 0, 3);
 
-    //CSimpleV4L2 v(XPIX, YPIX, 0);
+    CSimpleV4L2 v(XPIX, YPIX, 0);
 
-    //bool bRet = v.Init();
+    bool bRet = v.Init();
 
-    //if(!bRet)
+    if(!bRet)
     {
-      //  return -1;
+        return -1;
     }
 
-    //v.StartStreaming();
+    v.StartStreaming();
 
     for(; !SXRWindow::ShouldExit(); )
     {
-	if(delta_frame_counter != 0)
-	{
-	  frame_counter += delta_frame_counter;
-	  delta_frame_counter = 0;
-	}
-	ricarica_file:
-	char thefilename[80];
-	//sprintf(thefilename, "./../../images/%05d.raw",frame_counter+1);
-        sprintf(thefilename, "./../../drone-3D-models/animations01/%04d.png",frame_counter+1);
-	//FILE * ppf = fopen(thefilename, "rb");
-        BITMAP * ppf = load_png(thefilename, NULL);
-	if(!ppf){frame_counter = 0; goto ricarica_file;}
-
-        int xoffset = 0;
-        unsigned int bcopied;
-        unsigned char * pdest;
-        unsigned char * psrc;
-        for(int i=0; i<ppf->h; i++)
-         {
-	    bcopied = 0;
-	    pdest = &(theCVFrame->ucbuf[xoffset]);
-	    xoffset += 3 * ppf->w;
-	    psrc = ppf->line[i];
-	    while(bcopied < 4 * ppf->w)
-	    {
-		*pdest++ = *psrc++;
-		*pdest++ = *psrc++;
-		*pdest++ = *psrc++;
-		psrc++;
-		bcopied +=4;
-	    }
-         }
-
-	//fread((void*)theCVFrame->ucbuf, XPIX*YPIX*3, 1, ppf);
-	release_bitmap(ppf); // fclose(ppf); 
-        ppf=NULL;
-        //if(v.NextFrame(theCVFrame->ucbuf))
+        if(v.NextFrame(theCVFrame->ucbuf))
         {
 		gettimeofday(&tv, &tz);
 		if(lastsec==-1)
@@ -242,64 +185,29 @@ w.Resize(XPIX/2, YPIX/2);
 		{
 		  if(tv.tv_sec != lastsec)
 		  {
-		     //print_time_statistics();
+		     print_time_statistics();
 		  }
 		}
-                if(!bInPausaSequenza)
-                {
-		  frame_counter++;
-		  cout << ((frame_counter%10==0)?"x":".");
-		  fflush(stdout);
-                }
+		frame_counter++;
+		cout << ((frame_counter%10==0)?"x":".");
+		fflush(stdout);
 		
 
-ColorToGray(theCVFrame, theCVGrayFrame);
-Sobel(theCVGrayFrame, fSobel);
-for(int i=0; i<XPIX; i++)for(int j=0; j<YPIX; j++)
-{
-unsigned char r, g, b;
-unsigned long foffset = 2*(j*XPIX+i);
-float G = std::max(0, std::min(255, (int)roundf(fSobel->fbuf[foffset])));
-r = g = b = (unsigned char)G;
-unsigned long offset = 3*(j*XPIX+i);
-fSobel3->ucbuf[offset+0] = r;
-fSobel3->ucbuf[offset+1] = g;
-fSobel3->ucbuf[offset+2] = b;
-}
+		thread threadObj(thread_routine_for_gray_buffer);
+		threadObj.join();
 
-                if(pAlgo)
-                {
-                  delete pAlgo;
-                  pAlgo = NULL;
-                }
-                pAlgo = new Algo(theCVFrame, fSobel);
-                DroneMatches theDM  = pAlgo->ProcessFrame();
+		wg.UpdateWindowOnScreen(fGray2->ucbuf);
 
 
-		// thread threadObj(thread_routine_for_gray_buffer);
-		// threadObj.join();
-
-
-
-		// wg.UpdateWindowOnScreen(fGray2->ucbuf);
-                //wi.UpdateWindowOnScreen(fTest->ucbuf);
-                wg.UpdateWindowOnScreen(fSobel3->ucbuf);
-                wq.UpdateWindowOnScreen(fTest->ucbuf);
 		w.UpdateWindowOnScreen(theCVFrame->ucbuf);
-                wc.UpdateWindowOnScreen(pAlgo->fElab02->ucbuf);
-                // wdifference.UpdateWindowOnScreen(pAlgo->fDifference->ucbuf);
-//{char file_name[30]; sprintf(file_name, "./images/%05d.raw", frame_counter);
-//FILE * pf = fopen(file_name, "w+"); fwrite((void*)theCVFrame->ucbuf, XPIX*YPIX*3, 1, pf); fclose(pf);}
-
-
        }
 
        SXRWindow::ShortManagementRoutine();
     }
 
-    //v.StopStreaming();
+    v.StopStreaming();
 
-    //v.Reset();
+    v.Reset();
 
     delete theCVFrame;
     theCVFrame = 0;
