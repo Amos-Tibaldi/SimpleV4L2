@@ -52,8 +52,13 @@ include(v4l2-config.cmake)
 find_package (V4L2 COMPONENTS libv4l)
 
 IF (NOT V4L2_FOUND)
-  message (FATAL_ERROR "libv4l2-dev not found")
+  message (FATAL_ERROR "libv4l-dev not found")
 ENDIF ()
+
+find_package(PNG)
+if (NOT PNG_FOUND)
+  message(FATAL_ERROR "libpng dev not found")
+endif ()
 
 target_link_libraries(simplev4l2 pthread v4l2 X11 Xrender m png16)
 
